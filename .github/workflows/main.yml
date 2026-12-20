@@ -1,0 +1,38 @@
+name: ChillTimes Bot
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Скачиваем код
+        uses: actions/checkout@v4
+
+      - name: Ставим Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Устанавливаем библиотеки
+        run: pip install feedparser requests beautifulsoup4
+
+      - name: Запускаем парсер
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: python bot.py
+
+      - name: Сохраняем историю отправленного
+        run: |
+          git config --global user.name "Bot"
+          git config --global user.email "bot@github.com"
+          git add history.txt
+          git commit -m "Update history" || exit 0
+          git push
