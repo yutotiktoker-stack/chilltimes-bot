@@ -12,6 +12,7 @@ DB_PATH = "prices.db"
 
 MIN_PRICE = 28000
 MIN_DIFF = 1000
+MAX_NEW_PER_RUN = 10
 STOP_WORDS = (
     "аренда",
     "коробка",
@@ -22,12 +23,17 @@ STOP_WORDS = (
     "дисковод",
 )
 
-
 def send_tg(text: str) -> None:
     url = "https://" + "api.telegram.org" + f"/bot{TOKEN}/sendMessage"
     data = urllib.parse.urlencode({"chat_id": CHAT_ID, "text": text}).encode()
     urllib.request.urlopen(url, data=data, timeout=15)
 
+def send_tg_photo(photo_url: str, caption: str) -> None:
+    url = "https://" + "api.telegram.org" + f"/bot{TOKEN}/sendPhoto"
+    data = urllib.parse.urlencode(
+        {"chat_id": CHAT_ID, "photo": photo_url, "caption": caption[:1024]}
+    ).encode()
+    urllib.request.urlopen(url, data=data, timeout=15)
 
 def init_db() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
@@ -62,7 +68,6 @@ def init_db() -> sqlite3.Connection:
     )
     return conn
 
-
 def fetch_feed(env_name: str) -> list[dict]:
     feed_url = os.environ.get(env_name, "").strip()
     if not feed_url:
@@ -70,7 +75,6 @@ def fetch_feed(env_name: str) -> list[dict]:
     with urllib.request.urlopen(feed_url, timeout=20) as resp:
         data = json.loads(resp.read().decode())
     return data if isinstance(data, list) else []
-
 
 def filter_ads(ads: list[dict]) -> list[dict]:
     clean = [
@@ -85,7 +89,6 @@ def filter_ads(ads: list[dict]) -> list[dict]:
     floor = median * 0.7
     return [a for a in clean if int(a["price"]) >= floor]
 
-
 def main() -> None:
     conn = init_db()
     now = datetime.datetime.now(datetime.timezone.utc)
@@ -93,6 +96,7 @@ def main() -> None:
 
     raw = fetch_feed("AVITO_FEED_URL") + fetch_feed("STORES_FEED_URL")
     ads = filter_ads(raw)
+    sent_new = 0
 
     for ad in ads:
         ad_id = str(ad["id"])
@@ -107,6 +111,22 @@ def main() -> None:
                 "INSERT INTO ads VALUES (?, ?, ?, ?, ?, ?)",
                 (ad_id, ad["source"], ad["title"], ad["url"], price, now_iso),
             )
+            if sent_new < MAX_NEW_PER_RUN:
+                text = (
+                    f"{ad['source']}: {ad['title']}\n"
+                    f"Цена: {price:,} ₽\n"
+                    f"Где: {ad.get('location', 'не указано')}\n"
+                    f"Описание: {ad.get('description', 'без описания')[:400]}\n"
+                    f"{ad['url']}"
+                )
+                if ad.get("image"):
+                    try:
+                        send_tg_photo(ad["image"], text)
+                    except Exception:
+                        send_tg(text)
+                else:
+                    send_tg(text)
+                sent_new += 1
             continue
 
         old_price = row[0]
@@ -149,7 +169,6 @@ def main() -> None:
 
     conn.commit()
     conn.close()
-
 
 if __name__ == "__main__":
     main()
