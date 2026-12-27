@@ -11,9 +11,6 @@ permissions:
 jobs:
   track:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ps5_tracker
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
