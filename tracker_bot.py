@@ -6,8 +6,8 @@ import statistics
 import urllib.parse
 import urllib.request
 
-TOKEN = os.environ["9040380851:AAEPIaJ6WH9nRcdGVkVLM3FtnkZ9vifBqik"]
-CHAT_ID = os.environ["6141873063"]
+TOKEN = os.environ["TG_TOKEN"]
+CHAT_ID = os.environ["TG_CHAT_ID"]
 DB_PATH = "prices.db"
 
 MIN_PRICE = 28000
