@@ -68,13 +68,17 @@ def init_db() -> sqlite3.Connection:
     )
     return conn
 
-def fetch_feed(env_name: str) -> list[dict]:
+def fetch_feed(env_name: str, local_file: str = "") -> list[dict]:
     feed_url = os.environ.get(env_name, "").strip()
-    if not feed_url:
-        return []
-    with urllib.request.urlopen(feed_url, timeout=20) as resp:
-        data = json.loads(resp.read().decode())
-    return data if isinstance(data, list) else []
+    if feed_url:
+        with urllib.request.urlopen(feed_url, timeout=20) as resp:
+            data = json.loads(resp.read().decode())
+        return data if isinstance(data, list) else []
+    if local_file and os.path.exists(local_file):
+        with open(local_file, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    return []
 
 def filter_ads(ads: list[dict]) -> list[dict]:
     clean = [
@@ -94,7 +98,9 @@ def main() -> None:
     now = datetime.datetime.now(datetime.timezone.utc)
     now_iso = now.isoformat()
 
-    raw = fetch_feed("AVITO_FEED_URL") + fetch_feed("STORES_FEED_URL")
+    raw = fetch_feed("AVITO_FEED_URL", "avito.json") + fetch_feed(
+        "STORES_FEED_URL", "stores.json"
+    )
     ads = filter_ads(raw)
     sent_new = 0
 
@@ -145,7 +151,9 @@ def main() -> None:
             )
 
     week_key = now.strftime("%G-W%V")
-    last_week = conn.execute("SELECT value FROM meta WHERE key = 'weekly_report'").fetchone()
+    last_week = conn.execute(
+        "SELECT value FROM meta WHERE key = 'weekly_report'"
+    ).fetchone()
     if now.weekday() == 6 and (last_week is None or last_week[0] != week_key):
         since = (now - datetime.timedelta(days=7)).isoformat()
         prices = [
