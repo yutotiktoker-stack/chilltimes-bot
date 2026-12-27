@@ -31,9 +31,9 @@ jobs:
 
       - name: Сохраняем историю отправленного
         run: |
-         git config --global user.name "Bot"
-       git config --global user.email "bot@github.com"
-       touch history.txt seen_texts.txt weekly.txt
-       git add history.txt seen_texts.txt weekly.txt
-       git commit -m "Update history" || exit 0
+          git config --global user.name "Bot"
+          git config --global user.email "bot@github.com"
+          touch history.txt seen_texts.txt weekly.txt
+          git add history.txt seen_texts.txt weekly.txt
+          git commit -m "Update history" || exit 0
           git push
